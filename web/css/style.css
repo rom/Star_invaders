@@ -152,9 +152,6 @@ a:hover { text-decoration: underline; }
   width: min(100%, calc((100dvh - 190px) * 1.3637));
   margin-inline: auto;
   aspect-ratio: 900 / 660;
-  /* The HUD sizes itself against the play field rather than the viewport, so
-     it stays in proportion whether the field is 1100px wide or 350px. */
-  container-type: inline-size;
   background: #02030a;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius);
@@ -178,6 +175,12 @@ a:hover { text-decoration: underline; }
   border-radius: 0;
 }
 .screen-col:fullscreen .controls-hint { display: none; }
+
+/* The canvas and HUD live in their own box so that the HUD can size itself
+   against the play field with container units. The containment has to stay
+   off .screen-wrap itself: layout containment would make it the containing
+   block for the overlay, which on a phone needs to escape to the viewport. */
+.field-inner { position: absolute; inset: 0; container-type: inline-size; }
 
 #game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; image-rendering: auto; touch-action: none; }
 
@@ -210,6 +213,20 @@ a:hover { text-decoration: underline; }
 }
 
 .hud.is-idle { opacity: 0; }
+
+/* The HUD is sized against the play field, so it is the field that decides
+   when there is no longer room for the words as well as the figures. A
+   viewport query would get this wrong: the same 350px field turns up on a
+   phone and in a small window on a desktop. */
+@container (max-width: 480px) {
+  .hud { font-size: 10px; }
+  .hud-v { font-size: 1.25em; }
+  /* "score" and "best" label figures that are self-evident; the level name
+     is already on the briefing screen. The numbers stay. */
+  .hud-block:not(.hud-center) > .hud-k,
+  #hudLevelName { display: none; }
+  .hud-v.small { font-size: 1em; color: var(--amber); }
+}
 
 .hud-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .hud-bottom { margin-top: auto; align-items: flex-end; }
@@ -365,11 +382,16 @@ kbd {
 
 /* The pad sits under the play field rather than over it. Overlaying it put
    the controls exactly where the bunkers and the player's own ship are,
-   which on a phone sized field hides both. */
-.touch { display: grid; grid-template-columns: 1fr 1fr 1.3fr 1fr; gap: 8px; }
+   which on a phone sized field hides both. In landscape the two groups move
+   to the sides instead - see the landscape rules below. */
+.touch { display: flex; gap: 8px; }
+.touch-group { display: flex; gap: 8px; min-width: 0; }
+.touch-left { flex: 2; }
+.touch-right { flex: 2.3; }
 .tpad {
+  flex: 1; min-width: 0;
   font-family: var(--mono); font-size: 1.1rem;
-  padding: 15px 0; border-radius: 12px;
+  min-height: 52px; padding: 14px 0; border-radius: 12px;
   color: var(--ink); background: rgba(10,13,30,0.72);
   border: 1px solid var(--line-strong);
   touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
@@ -491,6 +513,20 @@ kbd {
 
 /* ---------------------------------------------------------------- responsive */
 
+/* On a phone the field is barely 270px tall, and the title screen needs
+   more than that: a pilot name, six difficulty chips and three buttons do
+   not fit in a box that size, so the primary action ended up below a scroll.
+   Below the two-column breakpoint the overlays take the whole viewport
+   instead of being confined to the field. */
+@media (max-width: 1100px) {
+  .overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    padding: 16px;
+  }
+}
+
 @media (max-width: 1100px) {
   .stage { grid-template-columns: 1fr; }
   .rail { max-height: none; }
@@ -504,8 +540,27 @@ kbd {
   #app { padding: 8px 8px 14px; gap: 10px; }
   .brand-sub { display: none; }
   .controls-hint { display: none; }
-  .stat-k { font-size: 0.54rem; }
   .icon-btn .lbl { display: none; }
+
+  /* The galaxy-wide tallies are ambient flavour, and on a phone they were
+     pushing the game a third of a screen down the page. The same figures
+     are a tab away in the rail. */
+  .topbar-stats { display: none; }
+  .topbar { padding: 8px 12px; }
+  .topbar-actions { margin-left: auto; }
+
+  /* Sub-10px type is decoration, not information. Nothing on a phone goes
+     below about 11px, and the overlay panels tighten so a short screen does
+     not clip the briefing. */
+  .stat-k, .hud-k, .rail-h, .tab, .rail-note, .muted,
+  .board li, .roster li, .feed li, .chat li,
+  .panel .hint, .threat, .level-badge, .footer { font-size: 0.78rem; }
+  .stat-v { font-size: 0.95rem; }
+  .panel { gap: 10px; }
+  .panel h2 { font-size: clamp(1.1rem, 6vw, 1.6rem); }
+  .panel p { font-size: 0.82rem; }
+  .overlay { padding: 12px; }
+  .scorecard { grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); gap: 8px; }
 }
 
 @media (hover: none) and (pointer: coarse) {
@@ -520,6 +575,18 @@ kbd {
     width: min(100%, calc((100vh - 260px) * 1.3637));
     width: min(100%, calc((100dvh - 260px) * 1.3637));
   }
+
+  /* A finger is not a mouse pointer: anything you can press gets at least
+     44px, the floor both platform guidelines give. */
+  .icon-btn, .btn, .tab, .chat-form button, .quickchat button,
+  .tiers .tier, .chat-form input, .name-row input { min-height: 44px; }
+  .btn, .icon-btn { font-size: 0.76rem; }
+  .pill { font-size: 0.72rem; }
+  .footer, .footer-right { font-size: 0.74rem; }
+  .icon-btn, .btn, .tiers .tier { padding-inline: 14px; }
+  .tab { font-size: 0.72rem; }
+  .quickchat button { font-size: 0.68rem; padding: 10px 12px; }
+  .board li, .roster li, .feed li, .chat li { padding-block: 8px; }
 }
 
 /* Landscape on a phone: strip the chrome and give the height to the game. */
@@ -529,13 +596,56 @@ kbd {
   .topbar-stats, .footer, .controls-hint, .brand-sub { display: none; }
   .brand h1 { font-size: 1rem; }
   .screen-wrap {
-    width: min(100%, calc((100vh - 112px) * 1.3637));
-    width: min(100%, calc((100dvh - 112px) * 1.3637));
+    width: min(100%, calc((100vh - 84px) * 1.3637));
+    width: min(100%, calc((100dvh - 84px) * 1.3637));
+    max-height: calc(100dvh - 84px);
   }
-  .touch { gap: 6px; }
-  .tpad { padding: 10px 0; font-size: 0.9rem; }
-  .tpad.fire, .tpad.bomb { font-size: 0.7rem; }
   .rail { max-height: 50vh; }
+
+  /* The overlays live inside the field, and in landscape the field is about
+     260px tall. Everything that is scene-setting rather than a control
+     gives up its space so the buttons stay above the fold. */
+  .overlay { padding: 10px; }
+  .panel { gap: 8px; }
+  .panel h2 { font-size: clamp(0.95rem, 5vh, 1.4rem); }
+  .panel p { font-size: 0.74rem; line-height: 1.4; }
+  .panel .hint, .roster-mini { display: none; }
+  .tiers { gap: 5px; }
+  .tiers .tier { font-size: 0.72rem; padding: 7px 11px; min-height: 40px; }
+  .name-row input { min-height: 40px; padding: 6px 10px; }
+  .name-row label { font-size: 0.74rem; }
+  .btn.primary { padding: 8px 16px; font-size: 0.78rem; }
+  .scorecard { gap: 6px; }
+  .scorecard dd { font-size: 0.95rem; }
+  .level-badge { padding: 3px 12px; }
+}
+
+/* A phone held in landscape has width to spare and none of its height, and
+   your thumbs are at the sides rather than the bottom. So the control groups
+   flank the field instead of sitting under it: the field takes the full
+   height, and the empty margins either side become the controls. */
+@media (orientation: landscape) and (max-height: 560px) and (pointer: coarse) {
+  .screen-col {
+    display: grid;
+    grid-template-columns: minmax(74px, 13vw) minmax(0, 1fr) minmax(74px, 13vw);
+    align-items: stretch;
+    gap: 6px;
+  }
+  .screen-wrap {
+    grid-column: 2;
+    width: min(100%, calc((100vh - 84px) * 1.3637));
+    width: min(100%, calc((100dvh - 84px) * 1.3637));
+    /* A belt as well as braces: a browser's own chrome eats height the
+       reserve above can only estimate, and the aspect ratio pulls the width
+       in to match rather than letting the field run off the bottom. */
+    max-height: calc(100dvh - 84px);
+  }
+  .touch { display: contents; }
+  .touch-group { flex-direction: column; justify-content: center; gap: 6px; }
+  .touch-left { grid-column: 1; grid-row: 1; }
+  .touch-right { grid-column: 3; grid-row: 1; }
+  .tpad { min-height: 44px; padding: 8px 0; font-size: 0.95rem; }
+  .tpad.fire, .tpad.bomb { font-size: 0.72rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
