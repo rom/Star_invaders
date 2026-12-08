@@ -846,10 +846,22 @@ function bindActions() {
     if (b.dataset.play) window.open(`/?level=${encodeURIComponent(b.dataset.play)}`, '_blank', 'noopener');
   });
 
+  // Section switching, which only has an effect below the two-column
+  // breakpoint; above it every section is on screen at once anyway.
+  $('edTabs').addEventListener('click', (ev) => {
+    const b = ev.target.closest('button[data-sec]');
+    if (!b) return;
+    $('edStage').dataset.sec = b.dataset.sec;
+    $('edTabs').querySelectorAll('button').forEach((o) => o.classList.toggle('on', o === b));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (b.dataset.sec === 'preview') drawPreview();
+  });
+
   window.addEventListener('keydown', (ev) => {
     if (ev.key === 'Escape' && !$('playtest').hidden) stopPlaytest();
   });
   window.addEventListener('resize', () => drawPreview());
+  window.addEventListener('orientationchange', () => setTimeout(drawPreview, 250));
 }
 
 async function boot() {
