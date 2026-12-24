@@ -47,6 +47,11 @@ const QUICK_CHAT = [
 ];
 
 export class UI {
+  /** True on a device driven by a finger rather than a pointer. */
+  static isTouch() {
+    return window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+  }
+
   constructor() {
     this.el = {
       hud: $('hud'),
@@ -200,7 +205,9 @@ export class UI {
         <button class="btn ghost" id="btnPractice" type="button">${t('Level select')}</button>
         <button class="btn ghost" id="btnCommunity" type="button">${t('Community levels')}</button>
       </div>
-      <p class="hint"><kbd>&larr;</kbd><kbd>&rarr;</kbd> ${t('move')} &middot; <kbd>${t('Space')}</kbd> ${t('fire')} &middot; <kbd>B</kbd> ${t('bomb')} &middot; <kbd>P</kbd> ${t('pause')} &middot; ${t('drag the screen to fly')}</p>
+      <p class="hint">${UI.isTouch()
+        ? t('tap the pads beside the field, or drag the field to fly')
+        : `<kbd>&larr;</kbd><kbd>&rarr;</kbd> ${t('move')} &middot; <kbd>${t('Space')}</kbd> ${t('fire')} &middot; <kbd>B</kbd> ${t('bomb')} &middot; <kbd>P</kbd> ${t('pause')} &middot; ${t('drag the screen to fly')}`}</p>
       ${best ? `<p class="hint">${t('your best: {score}', { score: fmt(best) })}</p>` : ''}
       ${leaders ? `<div class="roster-mini">${leaders}</div>` : ''}
       <p class="hint">${online === 1 ? t('1 pilot on the defence net') : t('{n} pilots on the defence net', { n: online })}</p>
@@ -306,7 +313,7 @@ export class UI {
         <button class="btn primary" id="btnResume" type="button">${t('Resume')}</button>
         <button class="btn ghost" id="btnAbandon" type="button">${t('Abandon sortie')}</button>
       </div>
-      <p class="hint">${t('press <kbd>P</kbd> to resume')}</p>
+      ${UI.isTouch() ? '' : `<p class="hint">${t('press <kbd>P</kbd> to resume')}</p>`}
     `);
   }
 
@@ -337,7 +344,7 @@ export class UI {
         <button class="btn primary" id="btnRetry" type="button">${t('Fly again')}</button>
         <button class="btn ghost" id="btnMenu" type="button">${t('Main screen')}</button>
       </div>
-      <p class="hint">${t('press <kbd>Enter</kbd> to fly again')}</p>
+      ${UI.isTouch() ? '' : `<p class="hint">${t('press <kbd>Enter</kbd> to fly again')}</p>`}
     `);
   }
 
