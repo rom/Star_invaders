@@ -97,6 +97,8 @@ a:hover { text-decoration: underline; }
 .stat-v { font-size: 0.95rem; color: var(--green); font-variant-numeric: tabular-nums; }
 
 .topbar-actions { display: flex; gap: 8px; }
+/* The language flags (flags.css) have the corner of the screen. */
+@media (min-width: 1101px) and (max-width: 1660px) { .topbar { padding-right: 84px; } }
 
 .icon-btn, .btn {
   font-family: var(--mono);
@@ -532,12 +534,14 @@ kbd {
   .rail { max-height: none; }
   .tab-panel { max-height: 340px; }
   .topbar-stats { margin-left: 0; order: 3; width: 100%; justify-content: space-between; gap: 10px; }
-  .topbar-actions { margin-left: auto; }
+  .topbar-actions { margin-left: auto; margin-right: 68px; }
 }
 
 @media (max-width: 620px) {
   body { font-size: 14px; }
   #app { padding: 8px 8px 14px; gap: 10px; }
+  .brand { margin-right: 68px; }
+  .topbar-actions { margin-right: 0; }
   .brand-sub { display: none; }
   .controls-hint { display: none; }
   .icon-btn .lbl { display: none; }
@@ -592,7 +596,8 @@ kbd {
 /* Landscape on a phone: strip the chrome and give the height to the game. */
 @media (orientation: landscape) and (max-height: 560px) {
   #app { padding: 6px 8px 8px; gap: 8px; }
-  .topbar { padding: 6px 12px; }
+  .topbar { padding: 6px 84px 6px 12px; }
+  .brand, .topbar-actions { margin-right: 0; }
   .topbar-stats, .footer, .controls-hint, .brand-sub { display: none; }
   .brand h1 { font-size: 1rem; }
   .screen-wrap {

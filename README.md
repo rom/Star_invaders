@@ -252,6 +252,11 @@ raise the cost of a casual fake:
 A determined person with the dev tools open can still post a fake score. That
 is a property of the genre, not an oversight.
 
+## Languages
+
+English and Swedish: the game follows the browser, or pick a flag in the top
+right corner. The Swedish texts are in `web/js/lang/sv.js`.
+
 ## Layout
 
 ```
@@ -272,7 +277,8 @@ web/js/ui.js             HUD, overlays, leaderboard, roster, codex
 web/js/plan.js           level script -> spawn queue, shared by game and editor
 web/js/editor.js         the level editor
 web/js/main.js           boot and wiring
-test/js/                 node --test suite for the formation and bunker logic
+web/js/i18n.js           language choice and lookup; flags.js draws the switch
+test/js/                 node --test suite: formations, bunkers, translations
 docs/screenshots/        the images used above
 ```
 

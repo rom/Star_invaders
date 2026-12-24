@@ -7,6 +7,7 @@
 <meta name="description" content="Star Invaders - a twelve level browser shooter with a Go back end, global high scores and a live defence net.">
 <title>Star Invaders</title>
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/flags.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23060814'/%3E%3Cpath d='M8 12h3v-3h10v3h3v4h3v5h-5v-3h-3v3H13v-3h-3v3H5v-5h3z' fill='%237cf3a0'/%3E%3C/svg%3E">
 </head>
 <body>
@@ -15,7 +16,7 @@
   <header class="topbar">
     <div class="brand">
       <span class="brand-mark" aria-hidden="true"></span>
-      <h1>Star&nbsp;Invaders</h1>
+      <h1 translate="no">Star&nbsp;Invaders</h1>
       <span class="brand-sub" id="brandSub">defence net online</span>
     </div>
     <div class="topbar-stats" id="globalStats" aria-live="polite">
@@ -139,11 +140,11 @@
 
   <footer class="footer">
     <span>Go back end &middot; procedural chiptune audio &middot; no third party assets</span>
-    <span class="footer-right"><a href="/editor.html">level editor</a> &middot; <a href="/api/health">/api/health</a> &middot; <a href="/api/levels">/api/levels</a> &middot; <a href="/api/scores">/api/scores</a></span>
+    <span class="footer-right"><a href="/editor.html">level editor</a> &middot; <span translate="no"><a href="/api/health">/api/health</a> &middot; <a href="/api/levels">/api/levels</a> &middot; <a href="/api/scores">/api/scores</a></span></span>
   </footer>
 </div>
 
 <script type="module" src="js/main.js"></script>
-<noscript><p style="padding:2rem;color:#f88">Star Invaders needs JavaScript enabled.</p></noscript>
+<noscript><p style="padding:2rem;color:#f88">Star Invaders needs JavaScript enabled. &middot; <span lang="sv">Star Invaders kräver JavaScript.</span></p></noscript>
 </body>
 </html>

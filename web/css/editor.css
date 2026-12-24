@@ -147,6 +147,7 @@
   font-size: 0.68rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-dim);
 }
 .ed-modal-bar .btn { margin-left: auto; }
+@media (max-width: 1290px) { .ed-modal-bar { padding-right: 84px; } } /* the language flags */
 .ed-readout { color: var(--green); letter-spacing: 0.06em; }
 .ed-modal-stage {
   position: relative; width: 100%; aspect-ratio: 900 / 660;
@@ -238,7 +239,7 @@
 
   /* The topbar actions are what you reach for most, so they stay put. */
   .topbar { position: sticky; top: 0; z-index: 21; }
-  .topbar-actions { width: 100%; }
+  .topbar-actions { width: 100%; margin-right: 0; }
   .topbar-actions .btn { flex: 1; min-height: 44px; }
 }
 
