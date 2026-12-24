@@ -173,3 +173,108 @@
   .ed-stage { grid-template-columns: 1fr; }
   .ed-side { position: static; max-height: none; }
 }
+
+/* --------------------------------------------------------- small screens */
+
+/* On a phone the editor was one endless column: you could not see the
+   preview while editing the wave it previews, and the publish controls sat
+   past the end of every hazard. Below the two-column breakpoint the page
+   becomes four sections you switch between, with the action bar pinned. */
+
+.ed-tabs { display: none; }
+
+@media (max-width: 860px) {
+  .ed-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    position: sticky; top: 0; z-index: 20;
+    padding: 6px;
+    background: rgba(5, 6, 15, 0.92);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    backdrop-filter: blur(6px);
+  }
+  .ed-tabs button {
+    font-family: var(--mono); font-size: 0.72rem;
+    letter-spacing: 0.08em; text-transform: uppercase;
+    min-height: 44px; padding: 6px 4px; cursor: pointer;
+    color: var(--ink-dim); background: transparent;
+    border: 1px solid transparent; border-radius: 7px;
+  }
+  .ed-tabs button.on {
+    color: var(--amber); border-color: rgba(255, 209, 102, 0.45);
+    background: rgba(255, 209, 102, 0.1);
+  }
+
+  /* Only the chosen section is on screen. */
+  .ed-stage .ed-sec { display: none; }
+  .ed-stage[data-sec="level"]   .ed-sec[data-sec="level"],
+  .ed-stage[data-sec="waves"]   .ed-sec[data-sec="waves"],
+  .ed-stage[data-sec="hazards"] .ed-sec[data-sec="hazards"] { display: block; }
+  .ed-stage[data-sec="preview"] .ed-form { display: none; }
+  .ed-stage:not([data-sec="preview"]) .ed-side { display: none; }
+
+  .ed-form, .ed-side { padding: 12px; }
+
+  /* The level's own settings read better stacked than squeezed two-up. */
+  .ed-grid { grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); }
+  .ed-row { grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 10px; }
+  .ed-field.ed-span2 { grid-column: 1 / -1; }
+
+  /* Legibility and reach: no label under about 11px, no control under 44px. */
+  .ed-field > span, .ed-note, .ed-row-head, .ed-h { font-size: 0.74rem; }
+  .ed-field > span em { font-size: 1em; opacity: 0.75; }
+  .ed-field input, .ed-field select, .ed-side > select {
+    min-height: 44px; font-size: 0.92rem;
+  }
+  .ed-chip { min-height: 44px; font-size: 0.78rem; padding: 6px 12px; }
+  .ed-add { min-height: 40px; padding: 6px 12px; font-size: 0.7rem; }
+  .ed-row-tools button { min-width: 40px; min-height: 40px; font-size: 0.8rem; }
+  .ed-published button, .ed-actions .btn { min-height: 44px; }
+  .ed-problems li, .ed-summary li, .ed-published li { font-size: 0.78rem; padding: 8px; }
+
+  .wide-only { display: none; }
+
+  /* The topbar actions are what you reach for most, so they stay put. */
+  .topbar { position: sticky; top: 0; z-index: 21; }
+  .topbar-actions { width: 100%; }
+  .topbar-actions .btn { flex: 1; min-height: 44px; }
+}
+
+@media (max-width: 520px) {
+  .ed-tabs button { font-size: 0.72rem; letter-spacing: 0.02em; }
+  .ed-grid, .ed-row { grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); }
+  .brand h1 { font-size: 1rem; }
+}
+
+/* Landscape on a phone: the modal has almost no height to give away. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .ed-modal { padding: 6px; }
+  .ed-modal-bar { font-size: 0.6rem; gap: 8px; }
+  .ed-modal-stage {
+    width: min(100%, calc((100vh - 56px) * 1.3637));
+    width: min(100%, calc((100dvh - 56px) * 1.3637));
+  }
+}
+
+
+/* Touch is not a width. A tablet in landscape is 1200px wide and still
+   driven by a finger, so reach and legibility are gated on the pointer
+   rather than the breakpoint that decides the column count. */
+@media (pointer: coarse) {
+  .ed-field input, .ed-field select, .ed-side > select { min-height: 44px; font-size: 0.92rem; }
+  .ed-chip { min-height: 44px; font-size: 0.78rem; padding: 6px 12px; }
+  .ed-add { min-height: 40px; padding: 6px 12px; }
+  .ed-row-tools button { min-width: 40px; min-height: 40px; font-size: 0.8rem; }
+  .ed-published button, .ed-actions .btn, .topbar-actions .btn, .topbar-actions .icon-btn {
+    min-height: 44px;
+  }
+  .ed-field > span, .ed-note, .ed-row-head, .ed-h,
+  .ed-problems li, .ed-summary li, .ed-published li { font-size: 0.76rem; }
+  .ed-field > span em { font-size: 1em; opacity: 0.75; }
+  .btn, .icon-btn, .ed-add, .ed-actions .btn { font-size: 0.76rem; }
+  .ed-tabs button { font-size: 0.74rem; }
+  .pill { font-size: 0.72rem; padding: 2px 9px; }
+  .footer, .footer-right { font-size: 0.74rem; }
+}

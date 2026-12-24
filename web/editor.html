@@ -22,13 +22,21 @@
     <div class="topbar-actions">
       <button id="btnPlaytest" class="btn primary" type="button">Playtest</button>
       <button id="btnPublish" class="btn" type="button">Publish</button>
-      <a class="btn ghost" href="/">Back to the game</a>
+      <a class="btn ghost" href="/">Back<span class="wide-only"> to the game</span></a>
     </div>
   </header>
 
-  <main class="ed-stage">
+  <nav class="ed-tabs" id="edTabs" aria-label="Editor sections">
+    <button type="button" data-sec="level" class="on">Level</button>
+    <button type="button" data-sec="waves">Waves</button>
+    <button type="button" data-sec="hazards">Hazards</button>
+    <button type="button" data-sec="preview">Preview</button>
+  </nav>
+
+  <main class="ed-stage" id="edStage" data-sec="level">
 
     <section class="ed-form" aria-label="Level settings">
+      <div class="ed-sec" data-sec="level">
       <h2 class="ed-h">The level</h2>
       <div class="ed-grid">
         <label class="ed-field ed-wide">
@@ -51,20 +59,25 @@
 
       <h2 class="ed-h">Pickups this level can drop</h2>
       <div class="ed-chips" id="fPowerups"></div>
+      </div>
 
+      <div class="ed-sec" data-sec="waves">
       <h2 class="ed-h">
         Waves <span class="pill" id="waveCount">0</span>
         <button class="ed-add" id="btnAddWave" type="button">+ wave</button>
       </h2>
       <div class="ed-rows" id="waveRows"></div>
       <p class="ed-note">Grid, arc and vee join the marching block. Stream trickles in from an edge. Random scatters across the upper field. Boss is a single scripted capital ship.</p>
+      </div>
 
+      <div class="ed-sec" data-sec="hazards">
       <h2 class="ed-h">
         Hazards <span class="pill" id="hazardCount">0</span>
         <button class="ed-add" id="btnAddHazard" type="button">+ hazard</button>
       </h2>
       <div class="ed-rows" id="hazardRows"></div>
       <p class="ed-note">Hazards trickle in forever and never gate completion, so only drifting objects can be one.</p>
+      </div>
     </section>
 
     <aside class="ed-side">

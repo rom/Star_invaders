@@ -288,6 +288,25 @@ Community levels are playable but never scored on the leaderboard: the
 server's anti-forgery ceilings are derived from the contents of the shipped
 levels, and a level anyone can author has no such bound.
 
+## Phones and tablets
+
+The layout is built for a finger as well as a pointer, and is checked against
+six device sizes from a 375px phone to a tablet in landscape.
+
+- **Portrait phone**: the title screen, briefing and scorecards take the whole
+  viewport rather than being squeezed into the play field, which is only about
+  270px tall on a phone. The control pad sits under the field, never over it.
+- **Landscape phone**: the control groups move to the sides, where your thumbs
+  already are, and the field takes the full height instead of leaving two
+  empty margins. That took the field from 28% of the screen to 41%.
+- **Tablet**: the two-column layout survives, with touch sizing throughout.
+- Every control is at least 44px on a touch device, and nothing renders below
+  about 11px. Touch sizing is gated on `pointer: coarse` rather than width,
+  because a tablet in landscape is 1200px wide and still driven by a finger.
+- The **level editor** becomes four switchable sections (level, waves,
+  hazards, preview) below the two-column breakpoint, so you can see the
+  preview of the wave you are editing instead of scrolling past everything.
+
 ## Browser support
 
 Anything with ES modules, canvas and Web Audio: current Chrome, Firefox, Safari
