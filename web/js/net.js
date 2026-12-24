@@ -11,6 +11,8 @@
  * still runs, it just loses the social layer and the global leaderboard.
  */
 
+import { N_ } from './i18n.js';
+
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
 async function postJSON(url, body, { signal } = {}) {
@@ -81,7 +83,7 @@ export class Net {
   async loadCampaign() {
     const data = await getJSON('/api/levels');
     if (!data || !Array.isArray(data.levels) || data.levels.length === 0) {
-      throw new Error('campaign payload is empty');
+      throw new Error(N_('campaign payload is empty'));
     }
     return data;
   }
@@ -226,7 +228,7 @@ export class Net {
   }
 
   async say(text) {
-    if (!this.live) throw new Error('not connected to the defence net');
+    if (!this.live) throw new Error(N_('not connected to the defence net'));
     return postJSON('/api/chat', { clientId: this.clientId, secret: this.secret, text });
   }
 
@@ -256,7 +258,7 @@ export class Net {
    * success, or an object with {error} when the server rejected it.
    */
   async submitScore(result) {
-    if (!this.runId) return { error: 'offline run - not submitted' };
+    if (!this.runId) return { error: N_('offline run - not submitted') };
     const body = {
       runId: this.runId,
       name: result.name,
@@ -272,7 +274,7 @@ export class Net {
     try {
       return await postJSON('/api/scores', body);
     } catch (err) {
-      return { error: err.message || 'submission failed' };
+      return { error: err.message || N_('submission failed') };
     }
   }
 }

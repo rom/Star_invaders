@@ -7,6 +7,7 @@
 <meta name="description" content="Build, preview, playtest and publish levels for Star Invaders.">
 <title>Level Editor &middot; Star Invaders</title>
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/flags.css">
 <link rel="stylesheet" href="css/editor.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23060814'/%3E%3Cpath d='M8 12h3v-3h10v3h3v4h3v5h-5v-3h-3v3H13v-3h-3v3H5v-5h3z' fill='%23ffd166'/%3E%3C/svg%3E">
 </head>
@@ -91,7 +92,7 @@
       </div>
       <label class="ed-field ed-wide">
         <span>your handle</span>
-        <input id="fAuthor" type="text" maxlength="18" placeholder="NOVA-14" autocomplete="off">
+        <input id="fAuthor" type="text" maxlength="18" placeholder="NOVA-14" translate="no" autocomplete="off">
       </label>
 
       <h2 class="ed-h">Start from a campaign level</h2>
@@ -104,7 +105,7 @@
 
   <footer class="footer">
     <span>Levels are checked by the same validator the shipped campaign is held to.</span>
-    <span class="footer-right"><a href="/api/userlevels">/api/userlevels</a> &middot; <a href="/">play</a></span>
+    <span class="footer-right"><a href="/api/userlevels" translate="no">/api/userlevels</a> &middot; <a href="/">play</a></span>
   </footer>
 </div>
 
@@ -125,6 +126,6 @@
 <div class="ed-toasts" id="toasts"></div>
 
 <script type="module" src="js/editor.js"></script>
-<noscript><p style="padding:2rem;color:#f88">The level editor needs JavaScript enabled.</p></noscript>
+<noscript><p style="padding:2rem;color:#f88">The level editor needs JavaScript enabled. &middot; <span lang="sv">Banredigeraren kräver JavaScript.</span></p></noscript>
 </body>
 </html>

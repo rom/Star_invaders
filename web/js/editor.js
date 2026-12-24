@@ -15,6 +15,12 @@ import { buildSpawnPlan, seededRandom, summarisePlan, VIEW } from './plan.js';
 import { drawSprite, backdropFor, rgba } from './sprites.js';
 import { Game } from './game.js';
 import { audio } from './audio.js';
+import { N_, t, liveText, locale, onLang } from './i18n.js';
+import { startLanguage, wantFlags } from './language.js';
+import { serverText } from './servertext.js';
+import { waveCount, playCount } from './ui.js';
+
+startLanguage();
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => (
@@ -48,6 +54,10 @@ const state = {
   problems: [],
   playable: false,
   game: null,
+  /** Draws the open playtest result, in the language of the moment. */
+  result: null,
+  /** The list of published levels as last fetched. */
+  published: null,
   validateTimer: null,
 };
 
@@ -98,7 +108,7 @@ function toast(text, kind = 'ok') {
 /* ------------------------------------------------------------------- form */
 
 function fillSelect(sel, values, current) {
-  sel.innerHTML = values.map((v) => `<option value="${esc(v)}"${v === current ? ' selected' : ''}>${esc(v)}</option>`).join('');
+  sel.innerHTML = values.map((v) => `<option value="${esc(v)}"${v === current ? ' selected' : ''}>${esc(t(v))}</option>`).join('');
 }
 
 function renderMeta() {
@@ -116,9 +126,9 @@ function renderMeta() {
 
   $('fPowerups').innerHTML = state.campaign.powerups.map((p) => {
     const on = d.powerups.includes(p.id);
-    return `<label class="ed-chip${on ? ' on' : ''}" title="${esc(p.blurb)}">
+    return `<label class="ed-chip${on ? ' on' : ''}" title="${esc(t(p.blurb))}">
       <input type="checkbox" data-powerup="${esc(p.id)}"${on ? ' checked' : ''}>
-      <span style="color:${esc(p.color)}">${esc(p.glyph)}</span> ${esc(p.name)}
+      <span style="color:${esc(p.color)}">${esc(p.glyph)}</span> ${esc(t(p.name))}
     </label>`;
   }).join('');
 }
@@ -133,24 +143,24 @@ const PATTERN_FIELDS = {
 };
 
 const NUM_FIELD = {
-  count: { step: 1, min: 1, max: 120, label: 'count' },
-  rows: { step: 1, min: 1, max: 20, label: 'rows' },
-  cols: { step: 1, min: 1, max: 20, label: 'cols' },
-  y: { step: 0.01, min: 0, max: 0.85, label: 'y', hint: 'of field height' },
-  delay: { step: 0.5, min: 0, max: 600, label: 'delay', hint: 'seconds' },
-  interval: { step: 0.1, min: 0.05, max: 60, label: 'every', hint: 'seconds' },
-  speedMul: { step: 0.05, min: 0, max: 5, label: 'speed x' },
-  fireMul: { step: 0.05, min: 0, max: 5, label: 'fire x' },
-  amp: { step: 1, min: 0, max: 200, label: 'amplitude', hint: 'px' },
-  rate: { step: 0.02, min: 0, max: 5, label: 'per second' },
-  max: { step: 1, min: 1, max: 12, label: 'max at once' },
+  count: { step: 1, min: 1, max: 120, label: N_('count') },
+  rows: { step: 1, min: 1, max: 20, label: N_('rows') },
+  cols: { step: 1, min: 1, max: 20, label: N_('cols') },
+  y: { step: 0.01, min: 0, max: 0.85, label: N_('y'), hint: N_('of field height') },
+  delay: { step: 0.5, min: 0, max: 600, label: N_('delay'), hint: N_('seconds') },
+  interval: { step: 0.1, min: 0.05, max: 60, label: N_('every'), hint: N_('seconds') },
+  speedMul: { step: 0.05, min: 0, max: 5, label: N_('speed x') },
+  fireMul: { step: 0.05, min: 0, max: 5, label: N_('fire x') },
+  amp: { step: 1, min: 0, max: 200, label: N_('amplitude'), hint: N_('px') },
+  rate: { step: 0.02, min: 0, max: 5, label: N_('per second') },
+  max: { step: 1, min: 1, max: 12, label: N_('max at once') },
 };
 
 function numField(obj, key, idx, kind) {
   const f = NUM_FIELD[key];
   const v = obj[key] ?? '';
   return `<label class="ed-field">
-    <span>${esc(f.label)}${f.hint ? ` <em>${esc(f.hint)}</em>` : ''}</span>
+    <span>${esc(t(f.label))}${f.hint ? ` <em>${esc(t(f.hint))}</em>` : ''}</span>
     <input type="number" step="${f.step}" min="${f.min}" max="${f.max}" value="${v}"
            data-${kind}="${idx}" data-key="${esc(key)}">
   </label>`;
@@ -163,36 +173,36 @@ function renderWaves() {
       .filter((k) => k !== 'side')
       .map((k) => numField(w, k, i, 'wave')).join('');
     const side = (PATTERN_FIELDS[w.pattern] || []).includes('side')
-      ? `<label class="ed-field"><span>from</span>
+      ? `<label class="ed-field"><span>${t('from')}</span>
            <select data-wave="${i}" data-key="side">
-             ${state.campaign.sides.map((s) => `<option value="${esc(s)}"${s === (w.side || 'top') ? ' selected' : ''}>${esc(s)}</option>`).join('')}
+             ${state.campaign.sides.map((s) => `<option value="${esc(s)}"${s === (w.side || 'top') ? ' selected' : ''}>${esc(t(s))}</option>`).join('')}
            </select></label>`
       : '';
     return `<div class="ed-row${a ? '' : ' invalid'}">
       <div class="ed-row-head">
         <i class="sw" style="background:${esc(a ? a.color : '#ff6b6b')}"></i>
-        <b>${esc(a ? a.name : `unknown: ${w.archetype}`)}</b>
-        <span>wave ${i + 1}</span>
+        <b>${esc(a ? t(a.name) : t('unknown: {id}', { id: w.archetype }))}</b>
+        <span>${t('wave {n}', { n: i + 1 })}</span>
         <span class="ed-row-tools">
-          <button type="button" data-move="${i}" data-dir="-1" title="Move up">&#9650;</button>
-          <button type="button" data-move="${i}" data-dir="1" title="Move down">&#9660;</button>
-          <button type="button" data-dup="${i}" title="Duplicate">&#10697;</button>
-          <button type="button" class="danger" data-del-wave="${i}" title="Remove">&times;</button>
+          <button type="button" data-move="${i}" data-dir="-1" title="${t('Move up')}">&#9650;</button>
+          <button type="button" data-move="${i}" data-dir="1" title="${t('Move down')}">&#9660;</button>
+          <button type="button" data-dup="${i}" title="${t('Duplicate')}">&#10697;</button>
+          <button type="button" class="danger" data-del-wave="${i}" title="${t('Remove')}">&times;</button>
         </span>
       </div>
-      <label class="ed-field ed-span2"><span>attacker</span>
+      <label class="ed-field ed-span2"><span>${t('attacker')}</span>
         <select data-wave="${i}" data-key="archetype">
-          ${archetypeList((x) => x.kind !== 'object').map((x) => `<option value="${esc(x.id)}"${x.id === w.archetype ? ' selected' : ''}>${esc(x.name)}${x.kind === 'boss' ? ' (boss)' : ''}</option>`).join('')}
-          ${archetypeList((x) => x.kind === 'object').map((x) => `<option value="${esc(x.id)}"${x.id === w.archetype ? ' selected' : ''}>${esc(x.name)} (object)</option>`).join('')}
+          ${archetypeList((x) => x.kind !== 'object').map((x) => `<option value="${esc(x.id)}"${x.id === w.archetype ? ' selected' : ''}>${esc(t(x.name))}${x.kind === 'boss' ? ` (${t('boss')})` : ''}</option>`).join('')}
+          ${archetypeList((x) => x.kind === 'object').map((x) => `<option value="${esc(x.id)}"${x.id === w.archetype ? ' selected' : ''}>${esc(t(x.name))} (${t('object')})</option>`).join('')}
         </select></label>
-      <label class="ed-field"><span>pattern</span>
+      <label class="ed-field"><span>${t('pattern')}</span>
         <select data-wave="${i}" data-key="pattern">
-          ${state.campaign.patterns.map((p) => `<option value="${esc(p)}"${p === w.pattern ? ' selected' : ''}>${esc(p)}</option>`).join('')}
+          ${state.campaign.patterns.map((p) => `<option value="${esc(p)}"${p === w.pattern ? ' selected' : ''}>${esc(t(p))}</option>`).join('')}
         </select></label>
       ${side}${fields}
     </div>`;
   });
-  $('waveRows').innerHTML = rows.join('') || '<p class="ed-note">No waves yet. A level needs at least one.</p>';
+  $('waveRows').innerHTML = rows.join('') || `<p class="ed-note">${t('No waves yet. A level needs at least one.')}</p>`;
   $('waveCount').textContent = String(state.draft.waves.length);
 }
 
@@ -202,21 +212,21 @@ function renderHazards() {
     return `<div class="ed-row${a ? '' : ' invalid'}">
       <div class="ed-row-head">
         <i class="sw" style="background:${esc(a ? a.color : '#ff6b6b')}"></i>
-        <b>${esc(a ? a.name : `unknown: ${h.archetype}`)}</b>
+        <b>${esc(a ? t(a.name) : t('unknown: {id}', { id: h.archetype }))}</b>
         <span class="ed-row-tools">
-          <button type="button" class="danger" data-del-hazard="${i}" title="Remove">&times;</button>
+          <button type="button" class="danger" data-del-hazard="${i}" title="${t('Remove')}">&times;</button>
         </span>
       </div>
-      <label class="ed-field ed-span2"><span>object</span>
+      <label class="ed-field ed-span2"><span>${t('object')}</span>
         <select data-hazard="${i}" data-key="archetype">
-          ${archetypeList((x) => x.kind === 'object').map((x) => `<option value="${esc(x.id)}"${x.id === h.archetype ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}
+          ${archetypeList((x) => x.kind === 'object').map((x) => `<option value="${esc(x.id)}"${x.id === h.archetype ? ' selected' : ''}>${esc(t(x.name))}</option>`).join('')}
         </select></label>
       ${numField(h, 'rate', i, 'hazard')}
       ${numField(h, 'max', i, 'hazard')}
       ${numField(h, 'delay', i, 'hazard')}
     </div>`;
   });
-  $('hazardRows').innerHTML = rows.join('') || '<p class="ed-note">No hazards. The field will hold only what the waves put there.</p>';
+  $('hazardRows').innerHTML = rows.join('') || `<p class="ed-note">${t('No hazards. The field will hold only what the waves put there.')}</p>`;
   $('hazardCount').textContent = String(state.draft.hazards.length);
 }
 
@@ -324,7 +334,7 @@ function drawPreview() {
     ctx.fillStyle = 'rgba(215,227,255,0.85)';
     ctx.textAlign = s.side === 'right' ? 'right' : 'left';
     const tx = s.side === 'right' ? x - 26 : x + 26;
-    ctx.fillText(`x${s.n} from ${s.side} @ ${s.first.toFixed(0)}s`, tx, y);
+    ctx.fillText(t('x{n} from {side} @ {time}s', { n: s.n, side: t(s.side), time: s.first.toFixed(0) }), tx, y);
     slot++;
   }
 
@@ -337,15 +347,17 @@ function drawPreview() {
       const y = VIEW.H - 120 + i * 26;
       drawSprite(ctx, a.sprite, { x: VIEW.W - 34, y, width: a.radius * 1.6, color: a.color, accent: a.accent, alpha: 0.8, raster: scale });
       ctx.fillStyle = 'rgba(215,227,255,0.8)';
-      ctx.fillText(`${h.rate}/s, max ${h.max}`, VIEW.W - 60, y);
+      ctx.fillText(t('{rate}/s, max {max}', { rate: h.rate.toLocaleString(locale()), max: h.max }), VIEW.W - 60, y);
     });
   }
 
   ctx.textAlign = 'left';
   const s = summarisePlan(plan);
   $('previewNote').textContent = unknown.length
-    ? `Unknown archetype: ${[...new Set(unknown)].join(', ')}`
-    : `${s.total} attackers, ${s.required} of them required. Faded sprites arrive later; the last spawns at ${s.lastSpawnAt.toFixed(0)}s.`;
+    ? t('Unknown archetype: {list}', { list: [...new Set(unknown)].join(', ') })
+    : t('{n} attackers, {required} of them required. Faded sprites arrive later; the last spawns at {time}s.', {
+      n: s.total, required: s.required, time: s.lastSpawnAt.toFixed(0),
+    });
 
   renderSummary(s);
 }
@@ -355,9 +367,9 @@ function renderSummary(s) {
     const a = arch(id);
     if (!a) return '';
     return `<li><i class="sw" style="background:${esc(a.color)}"></i>
-      <span>${esc(a.name)}</span>
+      <span>${esc(t(a.name))}</span>
       <span class="n">${n}</span></li>`;
-  }).join('') || '<li class="muted">nothing yet</li>';
+  }).join('') || `<li class="muted">${t('nothing yet')}</li>`;
 }
 
 /* ------------------------------------------------------------- validation */
@@ -366,13 +378,13 @@ function renderProblems() {
   const list = $('problems');
   if (!state.problems.length) {
     list.innerHTML = state.playable
-      ? '<li class="ok">Playable. Nothing to fix.</li>'
-      : '<li class="muted">checking&hellip;</li>';
+      ? `<li class="ok">${t('Playable. Nothing to fix.')}</li>`
+      : `<li class="muted">${t('checking…')}</li>`;
     return;
   }
   const items = state.problems.map((p) => `<li class="${p.fatal ? 'fatal' : 'warn'}">
-      <code>${esc(p.field)}</code> ${esc(p.message)}</li>`);
-  if (state.playable) items.unshift('<li class="ok">Playable. The notes below are advice.</li>');
+      <code>${esc(p.field)}</code> ${esc(serverText(p.message))}</li>`);
+  if (state.playable) items.unshift(`<li class="ok">${t('Playable. The notes below are advice.')}</li>`);
   list.innerHTML = items.join('');
 }
 
@@ -387,7 +399,7 @@ async function validate() {
     state.problems = data.problems || [];
     state.playable = !!data.playable;
   } catch {
-    state.problems = [{ field: 'server', message: 'the validator is unreachable; publishing will not work', fatal: false }];
+    state.problems = [{ field: 'server', message: N_('the validator is unreachable; publishing will not work'), fatal: false }];
     state.playable = false;
   }
   renderProblems();
@@ -528,6 +540,8 @@ function bindRows() {
 /* --------------------------------------------------------------- playtest */
 
 function stopPlaytest() {
+  state.result = null;
+  wantFlags(true);
   if (state.game) {
     state.game.destroy();
     state.game = null;
@@ -537,14 +551,18 @@ function stopPlaytest() {
   $('playtestOverlay').innerHTML = '';
 }
 
-function playtestResult(title, detail, cls = '') {
+/** `text` returns the title and the detail line. */
+function playtestResult(text, cls = '') {
+  state.result = () => playtestResult(text, cls);
+  wantFlags(true);
+  const [title, detail] = text();
   const o = $('playtestOverlay');
   o.innerHTML = `<div class="panel">
       <h2 class="${cls}">${esc(title)}</h2>
       <p>${esc(detail)}</p>
       <div class="actions">
-        <button class="btn primary" id="btnPlayAgain" type="button">Run it again</button>
-        <button class="btn ghost" id="btnBackToEditor" type="button">Back to the editor</button>
+        <button class="btn primary" id="btnPlayAgain" type="button">${t('Run it again')}</button>
+        <button class="btn ghost" id="btnBackToEditor" type="button">${t('Back to the editor')}</button>
       </div>
     </div>`;
   o.classList.add('show');
@@ -554,12 +572,13 @@ function playtestResult(title, detail, cls = '') {
 
 async function startPlaytest() {
   if (!state.playable) {
-    toast('fix the fatal problems first', 'bad');
+    toast(t('fix the fatal problems first'), 'bad');
     return;
   }
   $('playtest').hidden = false;
-  $('playtestTitle').textContent = state.draft.name || 'Untitled level';
+  $('playtestTitle').textContent = state.draft.name || t('Untitled level');
   $('playtestReadout').textContent = '';
+  wantFlags(false);
   await audio.unlock();
 
   // A one-level campaign over the draft, run by the real engine.
@@ -568,16 +587,20 @@ async function startPlaytest() {
   const game = new Game(canvas, campaign, {
     onHud(d) {
       $('playtestReadout').textContent =
-        `score ${d.score.toLocaleString('en-US')} · hulls ${d.lives} · ${d.remaining} left`;
+        `${t('score {n}', { n: d.score.toLocaleString(locale()) })} · ${t('hulls {n}', { n: d.lives })} · ${t('{n} left', { n: d.remaining })}`;
     },
     onToast: (text) => toast(text, 'warn'),
     onLevelClear(info) {
       const secs = Math.round(game.stats.duration);
-      playtestResult('Level cleared', `${info.clearBonus + info.lifeBonus + info.perfect} bonus, ${secs}s, ${game.stats.lives} hulls left.`, 'win');
+      playtestResult(() => [t('Level cleared'), t('{bonus} bonus, {time}s, {n} hulls left.', {
+        bonus: info.clearBonus + info.lifeBonus + info.perfect, time: secs, n: game.stats.lives,
+      })], 'win');
     },
     onGameEnd(result) {
       if (result.victory) return;
-      playtestResult('Shot down', `Level reached ${result.level}, ${result.kills} kills, ${result.accuracy.toFixed(0)}% accuracy.`, 'bad');
+      playtestResult(() => [t('Shot down'), t('Level reached {level}, {kills} kills, {accuracy}% accuracy.', {
+        level: result.level, kills: result.kills, accuracy: result.accuracy.toFixed(0),
+      })], 'bad');
     },
   });
   state.game = game;
@@ -592,18 +615,18 @@ function bindDraftToEntry(entry, secret) {
     state.keys[entry.id] = secret;
     save(STORE.keys, state.keys);
   }
-  $('draftState').textContent = `editing “${entry.level.name}”`;
+  liveText($('draftState'), () => t('editing “{name}”', { name: entry.level.name }));
   $('btnUpdate').hidden = !state.keys[entry.id];
   $('btnDelete').hidden = !state.keys[entry.id];
-  $('btnPublish').textContent = state.keys[entry.id] ? 'Publish a copy' : 'Publish';
+  liveText($('btnPublish'), () => (state.keys[entry.id] ? t('Publish a copy') : t('Publish')));
 }
 
 function unbindDraft() {
   state.boundId = null;
-  $('draftState').textContent = 'new level';
+  liveText($('draftState'), () => t('new level'));
   $('btnUpdate').hidden = true;
   $('btnDelete').hidden = true;
-  $('btnPublish').textContent = 'Publish';
+  liveText($('btnPublish'), () => t('Publish'));
 }
 
 async function publish() {
@@ -617,15 +640,15 @@ async function publish() {
     });
     const data = await res.json();
     if (!res.ok) {
-      toast(data.error || 'the server refused the level', 'bad');
+      toast(serverText(data.error || N_('the server refused the level')), 'bad');
       if (data.problems) { state.problems = data.problems; renderProblems(); }
       return;
     }
     bindDraftToEntry(data.entry, data.secret);
-    toast(`published “${data.entry.level.name}”`);
+    toast(t('published “{name}”', { name: data.entry.level.name }));
     await refreshPublished();
   } catch (err) {
-    toast(err.message || 'could not reach the server', 'bad');
+    toast(t(err.message || N_('could not reach the server')), 'bad');
   }
 }
 
@@ -641,13 +664,13 @@ async function updatePublished() {
     });
     const data = await res.json();
     if (!res.ok) {
-      toast(data.error || 'the update was refused', 'bad');
+      toast(serverText(data.error || N_('the update was refused')), 'bad');
       return;
     }
-    toast('changes saved');
+    toast(t('changes saved'));
     await refreshPublished();
   } catch (err) {
-    toast(err.message || 'could not reach the server', 'bad');
+    toast(t(err.message || N_('could not reach the server')), 'bad');
   }
 }
 
@@ -655,7 +678,7 @@ async function unpublish() {
   const id = state.boundId;
   const secret = state.keys[id];
   if (!id || !secret) return;
-  if (!window.confirm('Remove this level from the server? This cannot be undone.')) return;
+  if (!window.confirm(t('Remove this level from the server? This cannot be undone.'))) return;
   try {
     const res = await fetch(`/api/userlevels/${encodeURIComponent(id)}`, {
       method: 'DELETE',
@@ -663,16 +686,16 @@ async function unpublish() {
       body: JSON.stringify({ secret }),
     });
     if (!res.ok && res.status !== 204) {
-      toast('the server refused to remove it', 'bad');
+      toast(t('the server refused to remove it'), 'bad');
       return;
     }
     delete state.keys[id];
     save(STORE.keys, state.keys);
     unbindDraft();
-    toast('level removed');
+    toast(t('level removed'));
     await refreshPublished();
   } catch (err) {
-    toast(err.message || 'could not reach the server', 'bad');
+    toast(t(err.message || N_('could not reach the server')), 'bad');
   }
 }
 
@@ -681,13 +704,18 @@ async function refreshPublished() {
   try {
     data = await (await fetch('/api/userlevels?limit=60')).json();
   } catch {
-    $('published').innerHTML = '<li class="muted">the server is unreachable</li>';
+    $('published').innerHTML = `<li class="muted">${t('the server is unreachable')}</li>`;
     return;
   }
+  renderPublished(data);
+}
+
+function renderPublished(data) {
+  state.published = data;
   const levels = data.levels || [];
   $('publishedCount').textContent = String(data.total ?? levels.length);
   if (!levels.length) {
-    $('published').innerHTML = '<li class="muted">nothing published yet</li>';
+    $('published').innerHTML = `<li class="muted">${t('nothing published yet')}</li>`;
     return;
   }
   $('published').innerHTML = levels.map((e) => {
@@ -695,12 +723,12 @@ async function refreshPublished() {
     return `<li class="${mine ? 'mine' : ''}">
       <span>
         <b>${esc(e.level.name)}</b>
-        <small>${esc(e.author)} · ${e.level.waves.length} wave${e.level.waves.length === 1 ? '' : 's'}
-          · ${e.plays} play${e.plays === 1 ? '' : 's'}${mine ? ' · yours' : ''}</small>
+        <small>${esc(e.author)} · ${waveCount(e.level.waves.length)}
+          · ${playCount(e.plays)}${mine ? ` · ${t('yours')}` : ''}</small>
       </span>
       <span class="tools">
-        <button type="button" data-open="${esc(e.id)}">open</button>
-        <button type="button" data-play="${esc(e.id)}">play</button>
+        <button type="button" data-open="${esc(e.id)}">${t('open')}</button>
+        <button type="button" data-play="${esc(e.id)}">${t('play')}</button>
       </span>
     </li>`;
   }).join('');
@@ -709,13 +737,13 @@ async function refreshPublished() {
 async function openPublished(id) {
   try {
     const data = await (await fetch(`/api/userlevels/${encodeURIComponent(id)}`)).json();
-    if (!data.entry) { toast('that level is gone', 'bad'); return; }
+    if (!data.entry) { toast(t('that level is gone'), 'bad'); return; }
     state.draft = data.entry.level;
     bindDraftToEntry(data.entry, null);
     renderAll();
-    toast(state.keys[id] ? 'opened your level' : 'opened a copy; publishing makes it yours');
+    toast(state.keys[id] ? t('opened your level') : t('opened a copy; publishing makes it yours'));
   } catch {
-    toast('could not open that level', 'bad');
+    toast(t('could not open that level'), 'bad');
   }
 }
 
@@ -741,13 +769,13 @@ function importJSON() {
     try {
       const parsed = JSON.parse(await file.text());
       const level = parsed.level || parsed;
-      if (!level || !Array.isArray(level.waves)) throw new Error('that file has no waves');
+      if (!level || !Array.isArray(level.waves)) throw new Error(N_('that file has no waves'));
       state.draft = { ...blankLevel(), ...level };
       unbindDraft();
       renderAll();
-      toast(`imported “${state.draft.name || 'untitled'}”`);
+      toast(t('imported “{name}”', { name: state.draft.name || t('untitled') }));
     } catch (err) {
-      toast(err.message || 'that file is not a level', 'bad');
+      toast(t(err.message || N_('that file is not a level')), 'bad');
     }
   });
   input.click();
@@ -794,10 +822,10 @@ async function copyGo() {
   const text = asGoSource();
   try {
     await navigator.clipboard.writeText(text);
-    toast('Go literal copied; paste it into internal/game/levels.go');
+    toast(t('Go literal copied; paste it into internal/game/levels.go'));
   } catch {
     // Clipboard access is often blocked; fall back to a selectable field.
-    window.prompt('Copy this into internal/game/levels.go', text);
+    window.prompt(t('Copy this into internal/game/levels.go'), text);
   }
 }
 
@@ -821,7 +849,7 @@ function bindActions() {
   $('btnImport').addEventListener('click', importJSON);
   $('btnGo').addEventListener('click', copyGo);
   $('btnReset').addEventListener('click', () => {
-    if (!window.confirm('Throw this draft away and start from a blank level?')) return;
+    if (!window.confirm(t('Throw this draft away and start from a blank level?'))) return;
     state.draft = blankLevel();
     unbindDraft();
     renderAll();
@@ -836,7 +864,7 @@ function bindActions() {
     unbindDraft();
     renderAll();
     ev.target.value = '';
-    toast(`loaded level ${n} as a starting point`);
+    toast(t('loaded level {n} as a starting point', { n }));
   });
 
   $('published').addEventListener('click', (ev) => {
@@ -852,25 +880,42 @@ function bindActions() {
   window.addEventListener('resize', () => drawPreview());
 }
 
+function renderCampaignPick() {
+  $('fCampaignPick').innerHTML = `<option value="">${t('pick one…')}</option>`
+    + state.campaign.levels.map((lv) => `<option value="${lv.number}">${String(lv.number).padStart(2, '0')} ${esc(t(lv.name))}</option>`).join('');
+}
+
+const setTitle = () => { document.title = `${t('Level Editor')} · Star Invaders`; };
+
 async function boot() {
+  setTitle();
+  onLang(setTitle);
   try {
     state.campaign = await (await fetch('/api/levels')).json();
   } catch (err) {
     document.body.innerHTML = `<div class="panel" style="padding:3rem;text-align:center">
-      <h2 class="bad">Back end unreachable</h2>
-      <p>The editor needs the campaign definition from <code>/api/levels</code>.</p></div>`;
+      <h2 class="bad">${t('Back end unreachable')}</h2>
+      <p>${t('The editor needs the campaign definition from <code>/api/levels</code>.')}</p></div>`;
     console.error(err);
     return;
   }
 
   state.draft = { ...blankLevel(), ...(load(STORE.draft, null) || {}) };
-  $('fCampaignPick').innerHTML = '<option value="">pick one&hellip;</option>'
-    + state.campaign.levels.map((lv) => `<option value="${lv.number}">${String(lv.number).padStart(2, '0')} ${esc(lv.name)}</option>`).join('');
-
+  renderCampaignPick();
   bindMeta();
   bindRows();
   bindActions();
   renderAll();
+  onLang(() => {
+    renderCampaignPick();
+    renderMeta();
+    renderWaves();
+    renderHazards();
+    drawPreview();
+    renderProblems();
+    if (state.published) renderPublished(state.published);
+    state.result?.();
+  });
   await refreshPublished();
 
   window.__editor = state; // handy from the console

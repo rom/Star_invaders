@@ -8,6 +8,11 @@ import { audio } from './audio.js';
 import { net } from './net.js';
 import { Game, STATES } from './game.js';
 import { UI, esc, fmt } from './ui.js';
+import { N_, t, liveText, onLang } from './i18n.js';
+import { startLanguage, wantFlags } from './language.js';
+import { serverText } from './servertext.js';
+
+startLanguage();
 
 const STORE = {
   name: 'starinvaders.name',
@@ -42,10 +47,23 @@ const state = {
   submitting: false,
   /** The community level being played, if any. */
   custom: null,
+  /** Draws the open overlay again, in the language of the moment. */
+  screen: null,
 };
 
 const ui = new UI();
 let game = null;
+
+/** Opens an overlay. `draw` fills it in and wires its buttons. */
+function show(draw) {
+  state.screen = draw;
+  draw();
+}
+
+function hideOverlay() {
+  state.screen = null;
+  ui.hideOverlay();
+}
 
 /* ------------------------------------------------------------------ helpers */
 
@@ -53,7 +71,7 @@ let game = null;
 function bossLevelList() {
   const ns = state.campaign.levels.filter((lv) => lv.boss).map((lv) => lv.number);
   if (ns.length < 2) return ns.join('');
-  return `${ns.slice(0, -1).join(', ')} and ${ns[ns.length - 1]}`;
+  return t('{list} and {last}', { list: ns.slice(0, -1).join(', '), last: ns[ns.length - 1] });
 }
 
 function currentTier() {
@@ -110,8 +128,9 @@ function showMenu() {
   state.custom = null;
   game.levels = state.campaign.levels;
   ui.setHudVisible(false);
+  wantFlags(true);
   game.showMenu();
-  net.loadScores(3).then((d) => {
+  net.loadScores(3).then((d) => show(() => {
     ui.menu({
       name: state.name || randomHandle(),
       best: state.best,
@@ -124,7 +143,7 @@ function showMenu() {
       bossLevels: bossLevelList(),
     });
     wireMenuButtons();
-  });
+  }));
   ui.renderLevels(state.campaign.levels, 0);
 }
 
@@ -132,10 +151,12 @@ async function showCommunity() {
   await audio.unlock();
   audio.uiClick();
   const data = await net.loadCommunityLevels(40);
-  ui.community({ levels: data.levels || [], total: data.total || 0 });
-  document.getElementById('btnBackMenu')?.addEventListener('click', () => { audio.uiBack(); showMenu(); });
-  document.querySelectorAll('[data-community]').forEach((b) => {
-    b.addEventListener('click', () => playCommunityLevel(b.dataset.community));
+  show(() => {
+    ui.community({ levels: data.levels || [], total: data.total || 0 });
+    document.getElementById('btnBackMenu')?.addEventListener('click', () => { audio.uiBack(); showMenu(); });
+    document.querySelectorAll('[data-community]').forEach((b) => {
+      b.addEventListener('click', () => playCommunityLevel(b.dataset.community));
+    });
   });
 }
 
@@ -153,7 +174,7 @@ async function playCommunityLevel(id) {
     // Falling back to the menu matters: a stale share link would otherwise
     // leave the page on nothing at all, with the toast hidden inside the
     // HUD we have not shown yet.
-    ui.toast('that level is no longer there', 'bad');
+    ui.toast(t('that level is no longer there'), 'bad');
     showMenu();
     return false;
   }
@@ -161,7 +182,7 @@ async function playCommunityLevel(id) {
   await audio.unlock();
   audio.setMuted(state.muted);
   audio.uiClick();
-  ui.hideOverlay();
+  hideOverlay();
   ui.setHudVisible(true);
 
   state.custom = entry;
@@ -195,7 +216,7 @@ function wireMenuButtons() {
       audio.uiClick();
       document.querySelectorAll('[data-tier]').forEach((o) => o.classList.toggle('on', o === b));
       const blurb = document.querySelector('.tier-blurb');
-      if (blurb) blurb.textContent = currentTier()?.blurb || '';
+      if (blurb) blurb.textContent = t(currentTier()?.blurb || '');
     });
   });
 
@@ -205,14 +226,16 @@ function wireMenuButtons() {
     currentName();              // commit whatever is in the field first
     await audio.unlock();
     audio.uiClick();
-    ui.levelSelect({
-      levels: state.campaign.levels,
-      unlocked: state.unlocked,
-      difficultyName: currentTier()?.name || '',
-    });
-    document.getElementById('btnBackMenu')?.addEventListener('click', () => { audio.uiBack(); showMenu(); });
-    document.querySelectorAll('[data-level]').forEach((b) => {
-      b.addEventListener('click', () => startGame(parseInt(b.dataset.level, 10) || 1));
+    show(() => {
+      ui.levelSelect({
+        levels: state.campaign.levels,
+        unlocked: state.unlocked,
+        difficultyName: currentTier()?.name || '',
+      });
+      document.getElementById('btnBackMenu')?.addEventListener('click', () => { audio.uiBack(); showMenu(); });
+      document.querySelectorAll('[data-level]').forEach((b) => {
+        b.addEventListener('click', () => startGame(parseInt(b.dataset.level, 10) || 1));
+      });
     });
   });
 }
@@ -222,7 +245,7 @@ async function startGame(level) {
   await audio.unlock();
   audio.setMuted(state.muted);
   audio.uiClick();
-  ui.hideOverlay();
+  hideOverlay();
   ui.setHudVisible(true);
   state.custom = null;
   game.levels = state.campaign.levels;
@@ -251,17 +274,18 @@ const hooks = {
   onToast(text, kind) { ui.toast(text, kind); },
 
   onLevelIntro(level, number) {
-    ui.intro({
+    wantFlags(false);
+    show(() => ui.intro({
       level, number,
       levelCount: state.campaign.levels.length,
       threats: threatsFor(level),
       lives: game.stats.lives,
       score: game.stats.score,
-    });
+    }));
     ui.renderLevels(state.campaign.levels, number);
   },
 
-  onLevelBegin() { ui.hideOverlay(); },
+  onLevelBegin() { hideOverlay(); },
 
   onLevelClear(info) {
     if (state.custom) {
@@ -276,32 +300,37 @@ const hooks = {
     ui.renderLevels(state.campaign.levels, info.level);
 
     let countdown = 5;
-    const draw = () => ui.levelClear({ ...info, countdown });
-    draw();
+    wantFlags(true);
     const advance = () => {
       if (state.clearTimer) { clearInterval(state.clearTimer); state.clearTimer = null; }
-      ui.hideOverlay();
+      hideOverlay();
       game.nextLevel();
     };
-    document.getElementById('btnNext')?.addEventListener('click', advance);
+    show(() => {
+      ui.levelClear({ ...info, countdown });
+      document.getElementById('btnNext')?.addEventListener('click', advance);
+    });
     state.clearTimer = setInterval(() => {
       countdown -= 1;
       if (countdown <= 0) { advance(); return; }
       const btn = document.getElementById('btnNext');
-      if (btn && !info.isLast) btn.textContent = `Next level (${countdown})`;
+      if (btn && !info.isLast) btn.textContent = t('Next level ({n})', { n: countdown });
     }, 1000);
   },
 
   onPause(paused) {
+    wantFlags(paused);
     if (paused) {
-      ui.paused();
-      document.getElementById('btnResume')?.addEventListener('click', () => game.togglePause());
-      document.getElementById('btnAbandon')?.addEventListener('click', () => {
-        game.state = STATES.PLAYING;   // let endGame transition cleanly
-        game.endGame(false, 'abandoned');
+      show(() => {
+        ui.paused();
+        document.getElementById('btnResume')?.addEventListener('click', () => game.togglePause());
+        document.getElementById('btnAbandon')?.addEventListener('click', () => {
+          game.state = STATES.PLAYING;   // let endGame transition cleanly
+          game.endGame(false, 'abandoned');
+        });
       });
     } else {
-      ui.hideOverlay();
+      hideOverlay();
     }
   },
 
@@ -310,19 +339,22 @@ const hooks = {
   async onGameEnd(result) {
     if (state.clearTimer) { clearInterval(state.clearTimer); state.clearTimer = null; }
 
+    wantFlags(true);
     if (state.custom) {
       const entry = state.custom;
-      ui.customResult({
-        victory: result.victory,
-        levelName: entry.level.name,
-        author: entry.author,
-        score: result.score,
-        kills: result.kills,
-        accuracy: result.accuracy,
-        duration: result.duration,
+      show(() => {
+        ui.customResult({
+          victory: result.victory,
+          levelName: entry.level.name,
+          author: entry.author,
+          score: result.score,
+          kills: result.kills,
+          accuracy: result.accuracy,
+          duration: result.duration,
+        });
+        document.getElementById('btnRetry')?.addEventListener('click', () => playCommunityLevel(entry.id));
+        document.getElementById('btnMenu')?.addEventListener('click', () => { audio.uiBack(); showMenu(); });
       });
-      document.getElementById('btnRetry')?.addEventListener('click', () => playCommunityLevel(entry.id));
-      document.getElementById('btnMenu')?.addEventListener('click', () => { audio.uiBack(); showMenu(); });
       net.presence({ name: state.name, level: 1, score: result.score, lives: 0, status: 'dead' });
       return;
     }
@@ -333,8 +365,11 @@ const hooks = {
     }
     const levelName = state.campaign.levels[result.level - 1]?.name || '';
     const difficultyName = currentTier()?.name || '';
-    ui.gameEnd({ ...result, levelName, difficultyName, submitState: 'pending' });
-    wireEndButtons();
+    const showEnd = (more) => show(() => {
+      ui.gameEnd({ ...result, levelName, difficultyName, ...more });
+      wireEndButtons();
+    });
+    showEnd({ submitState: 'pending' });
 
     net.presence({
       name: state.name, level: result.level, score: result.score, lives: 0,
@@ -343,14 +378,12 @@ const hooks = {
 
     const submission = await net.submitScore({ ...result, name: state.name });
     if (submission && submission.entry) {
-      ui.gameEnd({ ...result, levelName, difficultyName, submitState: 'ok', rank: submission.rank });
-      wireEndButtons();
+      showEnd({ submitState: 'ok', rank: submission.rank });
       ui.renderLeaderboard(submission.leaderboard, { myId: submission.entry.id, total: submission.stats?.gamesPlayed });
       ui.renderStats(submission.stats, net.connected ? net.online : null);
       await refreshLeaderboard(submission.entry.id);
     } else {
-      ui.gameEnd({ ...result, levelName, difficultyName, submitState: submission?.error || 'score not submitted' });
-      wireEndButtons();
+      showEnd({ submitState: submission?.error || N_('score not submitted') });
     }
   },
 
@@ -401,7 +434,7 @@ function wireNet() {
 
   net.on('highscore', (d) => {
     if (!d?.entry) return;
-    ui.toast(`${d.entry.name} hit #${d.rank} with ${fmt(d.entry.score)}`, 'warn');
+    ui.toast(t('{name} hit #{rank} with {score}', { name: d.entry.name, rank: d.rank, score: fmt(d.entry.score) }), 'warn');
     refreshLeaderboard();
   });
 
@@ -418,7 +451,7 @@ function wireNet() {
     try {
       await net.say(text);
     } catch (err) {
-      ui.toast(err.message || 'message not sent', 'bad');
+      ui.toast(serverText(err.message || N_('message not sent')), 'bad');
     }
   });
   // Typing in the channel must not steer the ship.
@@ -426,7 +459,7 @@ function wireNet() {
 
   document.querySelectorAll('[data-say]').forEach((b) => {
     b.addEventListener('click', async () => {
-      try { await net.say(b.dataset.say); } catch (err) { ui.toast(err.message, 'bad'); }
+      try { await net.say(b.dataset.say); } catch (err) { ui.toast(serverText(err.message), 'bad'); }
     });
   });
 }
@@ -447,7 +480,7 @@ function wireChrome() {
     // The column, not the play field: see the :fullscreen rules in the CSS.
     const col = document.getElementById('screenCol');
     if (document.fullscreenElement) document.exitFullscreen?.();
-    else col.requestFullscreen?.().catch(() => ui.toast('fullscreen refused', 'warn'));
+    else col.requestFullscreen?.().catch(() => ui.toast(t('fullscreen refused'), 'warn'));
   });
 
   window.addEventListener('keydown', (ev) => {
@@ -483,20 +516,24 @@ function bootError(err) {
   const overlay = document.getElementById('overlay');
   overlay.classList.add('show');
   overlay.innerHTML = `<div class="panel">
-    <h2 class="bad">Back end unreachable</h2>
-    <p>The campaign is served by the Go back end at <code>/api/levels</code> and it did not answer.</p>
-    <p class="hint">${esc(err?.message || err)}</p>
-    <div class="actions"><button class="btn primary" onclick="location.reload()" type="button">Retry</button></div>
+    <h2 class="bad">${t('Back end unreachable')}</h2>
+    <p>${t('The campaign is served by the Go back end at <code>/api/levels</code> and it did not answer.')}</p>
+    <p class="hint">${esc(t(String(err?.message || err)))}</p>
+    <div class="actions"><button class="btn primary" onclick="location.reload()" type="button">${t('Retry')}</button></div>
   </div>`;
 }
 
 async function boot() {
+  onLang(() => {
+    if (net.connected) ui.el.statOnline.textContent = fmt(net.online);
+    state.screen?.();
+  });
   wireChrome();
   try {
     state.campaign = await net.loadCampaign();
   } catch (err) {
     console.error(err);
-    bootError(err);
+    show(() => bootError(err));
     return;
   }
 
@@ -511,7 +548,8 @@ async function boot() {
   window.__starInvaders = game; // handy for debugging from the console
 
   const brand = document.getElementById('brandSub');
-  if (brand) brand.textContent = `${state.campaign.levels.length} levels \u00b7 defence net online`;
+  if (brand) liveText(brand, () => `${t('{n} levels', { n: state.campaign.levels.length })} \u00b7 ${t('defence net online')}`);
+  ui.tierNames = Object.fromEntries((state.campaign.difficulties || []).map((d) => [d.id, d.name]));
 
   ui.renderCodex(state.campaign);
   ui.renderLevels(state.campaign.levels, 0);

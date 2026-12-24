@@ -11,6 +11,7 @@ import { audio } from './audio.js';
 import { Entity, Formation, Bunker, rand, randInt, pickOne, clamp, lerp } from './entities.js';
 import { drawSprite, spriteFrames, backdropFor, rgba, lighten } from './sprites.js';
 import { VIEW, buildSpawnPlan } from './plan.js';
+import { t } from './i18n.js';
 
 export { VIEW };
 
@@ -560,7 +561,7 @@ export class Game {
         this.active[k] -= dt;
         if (this.active[k] <= 0) {
           this.active[k] = 0;
-          this.hooks.onToast?.(`${this.powerupInfo.get(k)?.name || k} offline`, 'warn');
+          this.hooks.onToast?.(t('{name} offline', { name: t(this.powerupInfo.get(k)?.name || k) }), 'warn');
         }
       }
     }
@@ -619,7 +620,7 @@ export class Game {
     for (let i = 0; i < 40; i++) {
       this.spark(rand(0, VIEW.W), rand(0, VIEW.H * 0.8), '#ffffff', 2);
     }
-    this.hooks.onToast?.('smart bomb detonated', 'warn');
+    this.hooks.onToast?.(t('smart bomb detonated'), 'warn');
     this.pushHud(true);
   }
 
@@ -775,7 +776,7 @@ export class Game {
           this.entities.push(e);
           this.burst(e.x, e.y, a.color, 8, 0.7);
         }
-        this.hooks.onToast?.('escorts launched', 'bad');
+        this.hooks.onToast?.(t('escorts launched'), 'bad');
         break;
       }
       case 'rage':
@@ -795,7 +796,7 @@ export class Game {
     if (phase === 0) return;
     this.shake = 1;
     audio.bossWarning();
-    this.hooks.onToast?.(`${b.arch.name} - phase ${phase + 1}`, 'bad');
+    this.hooks.onToast?.(t('{name} - phase {n}', { name: t(b.arch.name), n: phase + 1 }), 'bad');
     for (let i = 0; i < 30; i++) this.spark(b.x + rand(-b.r, b.r), b.y + rand(-b.r, b.r), b.color, 2);
   }
 
@@ -868,7 +869,7 @@ export class Game {
 
   applyPowerup(id) {
     const info = this.powerupInfo.get(id);
-    const name = info?.name || id;
+    const name = t(info?.name || id);
     switch (id) {
       case 'life':
         this.stats.lives++;
@@ -1010,7 +1011,7 @@ export class Game {
           c.vy = c.speed;
           this.entities.push(c);
         }
-        this.hooks.onToast?.(`${e.arch.name} split`, 'warn');
+        this.hooks.onToast?.(t('{name} split', { name: t(e.arch.name) }), 'warn');
       }
     }
 
@@ -1063,7 +1064,7 @@ export class Game {
       this.stats.nextExtra += extraStep;
       this.stats.lives++;
       audio.extraLife();
-      this.hooks.onToast?.('extra hull earned', 'ok');
+      this.hooks.onToast?.(t('extra hull earned'), 'ok');
       this.hooks.onMilestone?.('extralife', { level: this.levelNumber, score: this.stats.score });
     }
     void byShot;
@@ -1083,7 +1084,7 @@ export class Game {
         },
       });
     }
-    this.hooks.onToast?.(`${b.arch.name} destroyed`, 'ok');
+    this.hooks.onToast?.(t('{name} destroyed', { name: t(b.arch.name) }), 'ok');
     this.hooks.onMilestone?.('boss', {
       level: this.levelNumber, score: this.stats.score, detail: b.arch.name,
     });
@@ -1099,7 +1100,7 @@ export class Game {
       p.invuln = 1.1;
       audio.shieldBreak();
       this.burst(p.x, p.y, '#4cc9f0', 22, 1.2);
-      this.hooks.onToast?.('deflector burned out', 'warn');
+      this.hooks.onToast?.(t('deflector burned out'), 'warn');
       this.pushHud(true);
       return;
     }
@@ -1123,7 +1124,7 @@ export class Game {
     if (!this.formation) return;
     const low = this.formation.lowestY();
     if (low > PLAYER_Y - 18) {
-      this.hooks.onToast?.('the line is overrun', 'bad');
+      this.hooks.onToast?.(t('the line is overrun'), 'bad');
       this.stats.lives = 0;
       this.burst(this.player.x, this.player.y, '#ff6b6b', 50, 2);
       audio.playerHit();
